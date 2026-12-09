@@ -1,0 +1,79 @@
+// نوشته‌شده طبق مستندات Poolakey (کتابخانه‌ی رسمی پرداخت کافه‌بازار) و فقط یک پایه برای شروع است.
+// این کد را من نتوانستم کامپایل یا آزمایش کنم؛ نام کلاس‌ها و نسخه‌ی کتابخانه را با
+// https://github.com/cafebazaar/Poolakey و مستندات پنل بازار مقایسه کنید.
+//
+// مراحل جایگزینی (کامل در BAZAAR-FA.md):
+//   ۱) فایل Billing.java را پاک کنید و این فایل را با نام Billing.kt بگذارید.
+//   ۲) در MainActivity به‌جای "extends Activity" بنویسید "extends androidx.activity.ComponentActivity"
+//      و متد Billing.purchase/query را با activityResultRegistry صدا بزنید.
+//   ۳) کلید RSA و شناسه‌ی محصولات را در پایین بگذارید.
+package ir.pelleh.app
+
+import android.app.Activity
+import android.webkit.WebView
+import ir.cafebazaar.poolakey.Connection
+import ir.cafebazaar.poolakey.ConnectionState
+import ir.cafebazaar.poolakey.Payment
+import ir.cafebazaar.poolakey.config.PaymentConfiguration
+import ir.cafebazaar.poolakey.config.SecurityCheck
+import ir.cafebazaar.poolakey.request.PurchaseRequest
+
+object Billing {
+    private const val RSA_KEY = "PASTE_YOUR_BAZAAR_RSA_PUBLIC_KEY_HERE"
+    // plan id used by the web app -> product id you create in the Bazaar panel
+    private val SKU = mapOf("monthly" to "pelleh_monthly", "semi" to "pelleh_semi", "yearly" to "pelleh_yearly")
+    private val DAYS = mapOf("monthly" to 31, "semi" to 186, "yearly" to 366)
+    private var payment: Payment? = null
+    private var connection: Connection? = null
+
+    fun enabled() = true
+    fun prices() = "{}"   // optional: fill from payment.getSubscriptionSkuDetails
+
+    private fun pay(a: Activity): Payment {
+        payment?.let { return it }
+        val cfg = PaymentConfiguration(localSecurityCheck = SecurityCheck.Enable(rsaPublicKey = RSA_KEY))
+        return Payment(context = a, config = cfg).also { payment = it }
+    }
+
+    private fun js(w: WebView, code: String) = w.post { w.evaluateJavascript(code, null) }
+
+    fun purchase(a: Activity, w: WebView, plan: String) {
+        val sku = SKU[plan] ?: return js(w, "window.__billingResult({ok:false,error:'unknown-plan'})")
+        val p = pay(a)
+        connection = p.connect {
+            connectionSucceed {
+                // ActivityResultRegistry comes from ComponentActivity
+                val registry = (a as androidx.activity.ComponentActivity).activityResultRegistry
+                p.subscribeProduct(registry, PurchaseRequest(productId = sku, payload = "")) {
+                    purchaseSucceed { _ -> js(w, "window.__billingResult({ok:true,plan:'$plan'})") }
+                    purchaseCanceled { js(w, "window.__billingResult({ok:false,error:'cancel'})") }
+                    purchaseFailed { js(w, "window.__billingResult({ok:false,error:'failed'})") }
+                    failedToBeginFlow { js(w, "window.__billingResult({ok:false,error:'begin'})") }
+                }
+            }
+            connectionFailed { js(w, "window.__billingResult({ok:false,error:'connect'})") }
+            disconnected { }
+        }
+    }
+
+    fun query(a: Activity, w: WebView) {
+        val p = pay(a)
+        connection = p.connect {
+            connectionSucceed {
+                p.getSubscribedProducts {
+                    succeed { list ->
+                        val arr = list.joinToString(",") { e ->
+                            val plan = SKU.entries.firstOrNull { it.value == e.productId }?.key ?: "monthly"
+                            val until = e.purchaseTime + (DAYS[plan] ?: 31) * 86_400_000L
+                            "{plan:'$plan',until:$until}"
+                        }
+                        js(w, "window.__billingState([$arr])")
+                    }
+                    failed { }
+                }
+            }
+            connectionFailed { }
+            disconnected { }
+        }
+    }
+}

@@ -274,6 +274,7 @@ html body .x{min-width:30px;min-height:30px;font-size:16px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 @media (max-height:520px) and (orientation:landscape){html body .tb.appbar{position:relative}.ab-top{height:46px}.ab-title small{display:none}.ab-chips{padding:0 12px 6px}html body .ab-chips .btn{min-height:32px}html body #botok{min-height:48px;bottom:calc(10px + var(--sb))}}
+#paywall{position:fixed;inset:0;z-index:66;background:rgba(10,18,28,.65);display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -425,7 +426,7 @@ html body .x{min-width:30px;min-height:30px;font-size:16px}
 <script>
 (function(){
 var KEY="invoice-app-v3",$=function(i){return document.getElementById(i)};
-var fa=function(n){return Number(n).toLocaleString("fa-IR",{maximumFractionDigits:4})};
+var fa=function(n){return Number(n).toLocaleString("fa-IR",{maximumFractionDigits:4}).replace(/٬/g,",").replace(/٫/g,".")};
 var toEn=function(s){return String(s==null?"":s).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}).replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[٬,،\s]/g,"").replace(/٫/g,".").replace(/\//g,".")};
 var num=function(s){var v=parseFloat(toEn(s));return isNaN(v)?0:v};
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
@@ -441,7 +442,7 @@ var O=["","یک","دو","سه","چهار","پنج","شش","هفت","هشت","ن�
 function w3(n){var h=Math.floor(n/100),t=Math.floor(n%100/10),o=n%10,p=[];if(h)p.push(H[h]);if(t==1)p.push(TN[o]);else{if(t)p.push(D[t]);if(o)p.push(O[o])}return p.join(" و ")}
 function words(n){n=Math.round(n);if(!n)return"صفر";var g=[];while(n>0){g.push(n%1000);n=Math.floor(n/1000)}var out=[];for(var i=g.length-1;i>=0;i--){if(g[i])out.push(w3(g[i])+(SC[i]?" "+SC[i]:""))}return out.join(" و ")}
 
-function rowSum(it){var q=(it.q===""||it.q==null)?1:num(it.q);return q*num(it.p)*(1-Math.min(100,num(it.d))/100)}
+function rowSum(it){var q=num(it.q);return q*num(it.p)*(1-Math.min(100,num(it.d))/100)}
 function refresh(){
   var cnt=0,sub=0,disc=0;
   S.inv.items.forEach(function(it){var g=num(it.q)*num(it.p),n=rowSum(it);if(it.t||num(it.p))cnt+=num(it.q);sub+=n;disc+=g-n});
@@ -461,7 +462,7 @@ function fit(){
 function grow(el){el.style.height="auto";el.style.height=el.scrollHeight+"px"}
 
 function rows(){
-  var tb=$("rows"),h="";S.inv.items.forEach(function(it){if(!it.t&&!num(it.p)&&!it.d&&!it.n){if(it.q==="1")it.q="";if(it.u==="عدد")it.u=""}});
+  var tb=$("rows"),h="";S.inv.items.forEach(function(it){if(!it.t&&!num(it.p)&&!it.d&&!it.n){if(it.q==="1"||it.q==="0")it.q="";if(it.u==="عدد")it.u=""}});
   var cell=function(it,k,m,c){return '<td'+(c?' class="'+c+'"':"")+'><input data-k="'+k+'"'+(m?' inputmode="'+m+'"':"")+(k==="u"?' list="units"':"")+' value="'+esc(it[k])+'"></td>'};
   S.inv.items.forEach(function(it,i){h+='<tr><td class="rn">'+fa(i+1)+"</td>"+cell(it,"t","","r")+cell(it,"q","decimal")+cell(it,"u")+cell(it,"p","decimal")+cell(it,"d","decimal")+'<td class="ro"></td>'+cell(it,"n","","r")+'<td class="np"><button class="x" tabindex="-1" aria-label="حذف ردیف">✕</button></td></tr>'});
   tb.innerHTML=h;
@@ -470,7 +471,7 @@ function rows(){
     var it=S.inv.items[i],ro=tr.querySelector(".ro"),ins=tr.querySelectorAll("input");
     var sum=function(){var v=rowSum(it);ro.textContent=v?fa(v):""};sum();
     ins.forEach(function(inp,j){
-      inp.addEventListener("input",function(){it[inp.dataset.k]=inp.value;if((inp.dataset.k==="t"||inp.dataset.k==="p")&&inp.value){if(it.q===""){it.q="1";ins[1].value="1"}if(!it.u){it.u="عدد";ins[2].value="عدد"}}sum();refresh();save()});
+      inp.addEventListener("input",function(){it[inp.dataset.k]=inp.value;if((inp.dataset.k==="t"||inp.dataset.k==="p")&&inp.value){if(it.q===""){it.q="0";ins[1].value="0"}if(!it.u){it.u="عدد";ins[2].value="عدد"}}sum();refresh();save()});
       inp.addEventListener("keydown",function(e){
         if(e.key!=="Enter")return;e.preventDefault();
         if(j<ins.length-1){ins[j+1].focus();return}
@@ -884,7 +885,7 @@ var finReal=openFin;
 openFin=function(){showPreview()};
 function toast(m,ms){var t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(function(){t.hidden=true},ms||2600)}
 function showPreview(){
-  if(!S.inv.items.some(function(i){return num(i.p)>0&&num(i.q)>0})){ask("هنوز هیچ کالایی با قیمت وارد نشده است.","باشه","بستن",null);return}
+  if(!S.inv.items.some(function(i){return num(i.p)>0&&num(i.q)>0})){ask("هنوز هیچ کالایی با تعداد و قیمت وارد نشده است. (تعداد پیش‌فرض صفر است؛ تعداد هر کالا را وارد کنید.)","باشه","بستن",null);return}
   var ae=document.activeElement;if(ae&&ae.blur)ae.blur();
   document.querySelectorAll("#pp input").forEach(function(i){i.setAttribute("value",i.value)});
   document.querySelectorAll("#pp textarea").forEach(function(t){t.textContent=t.value});
@@ -978,7 +979,7 @@ $("fbs").addEventListener("click",function(e){
   var en=itemStats(S.inv.id)[key];if(!en)return;
   var inp=document.activeElement,tr=inp&&inp.closest?inp.closest("tbody tr"):null;if(!tr)return;
   var i=Array.prototype.indexOf.call(tr.parentNode.children,tr),it=S.inv.items[i];if(!it)return;
-  it.t=en.name;if(en.unit)it.u=en.unit;if(!it.q)it.q="1";if(!it.u)it.u="عدد";
+  it.t=en.name;if(en.unit)it.u=en.unit;if(!it.q)it.q="0";if(!it.u)it.u="عدد";
   var pr=(S.inv.kind||"").indexOf("خرید")>-1?en.lastBuy:en.lastSell;if(!num(it.p)&&pr)it.p=String(pr);
   rows();refresh();save();
   var tr2=$("rows").querySelectorAll("tr")[i];if(tr2){var ins=tr2.querySelectorAll("input");if(ins[1]){ins[1].focus();try{ins[1].select()}catch(x){}}}
@@ -1276,7 +1277,7 @@ function finDefaultRec(){$("finrec").value=finPay==="نسیه"?"":String(Math.ro
 function finMark(){document.querySelectorAll("#finpay [data-p]").forEach(function(b){b.classList.toggle("on",b.dataset.p===finPay)});$("chkbox").hidden=finPay!=="چک";$("cdbox").hidden=finPay!=="کارت به کارت";if(finPay==="چک"&&!$("ckam").value&&$("finrec").value)$("ckam").value=$("finrec").value}
 function openFin(){
   var ae=document.activeElement;if(ae&&ae.blur)ae.blur();
-  if(!S.inv.items.some(function(i){return num(i.p)>0&&num(i.q)>0})){ask("هنوز هیچ کالایی با قیمت وارد نشده است.","باشه","بستن",null);return}
+  if(!S.inv.items.some(function(i){return num(i.p)>0&&num(i.q)>0})){ask("هنوز هیچ کالایی با تعداد و قیمت وارد نشده است. (تعداد پیش‌فرض صفر است؛ تعداد هر کالا را وارد کنید.)","باشه","بستن",null);return}
   finPay=["نقد","کارت به کارت","چک","نسیه"].indexOf(S.inv.pay)>-1?S.inv.pay:"نقد";
   var buyK=kindSign(S.inv.kind||"")>0;$("fin").querySelector("label").textContent=buyK?"مبلغ پرداخت‌شده":"مبلغ دریافت‌شده";
   finMark();$("fintax").value=S.inv.tax||"";finSum();
@@ -1350,7 +1351,7 @@ function applyCfg(){
   $("pp").style.setProperty("--fs",c.fs+"px");
   document.querySelectorAll("#pp input").forEach(function(i){i.setAttribute("enterkeyhint","next")});
   [[3,c.unit],[5,c.disc],[7,c.desc]].forEach(function(p){$("rows").querySelectorAll("tr").forEach(function(tr){var td=tr.children[p[0]],inp=td&&td.querySelector("input");if(inp)inp.disabled=!p[1]})});
-  var allEmpty=true,em=function(it){return it&&!(it.t||it.p||it.d||it.n||(it.q&&it.q!=="1"))};
+  var allEmpty=true,em=function(it){return it&&!(it.t||it.p||it.d||it.n||(it.q&&it.q!=="0"&&it.q!=="1"))};
   S.inv.items.forEach(function(it){if(!em(it))allEmpty=false});
   $("rows").querySelectorAll("tr").forEach(function(tr,i){tr.classList.toggle("er",!!(c.trim&&em(S.inv.items[i])&&!(allEmpty&&i===0)))});
 }
@@ -1928,12 +1929,11 @@ function doPrint(){
 }
 window.print=function(){doPrint()};
 $("arbk").addEventListener("click",function(e){
-  try{localStorage.setItem("pelleh-lastbk",String(Date.now()))}catch(x){}
-  if(!nat("saveText"))return;
+  if(!nat("saveText")){try{localStorage.setItem("pelleh-lastbk",String(Date.now()))}catch(x){}return}
   e.stopImmediatePropagation();archiveNow(S.inv.done);
   var data=JSON.stringify({v:1,shop:S.shop,archive:A,tx:T,cu:C,op:OP},null,1),d=new Date(),fn="pelleh-backup-"+d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)+".json";
   var r=String(PN.saveText(fn,"application/json",data));
-  $("armsg").textContent=r.indexOf("ok")===0?"فایل پشتیبان در پوشه‌ی دانلودها ذخیره شد.":"پشتیبان‌گیری ممکن نشد.";
+  if(r.indexOf("ok")===0){try{localStorage.setItem("pelleh-lastbk",String(Date.now()))}catch(x){}}$("armsg").textContent=r.indexOf("ok")===0?"✓ پشتیبان ذخیره شد در: Download/Pelleh ← "+fn+" (با برنامه‌ی «فایل‌ها» پیدایش کنید)":"پشتیبان‌گیری ممکن نشد.";bkRender();
 },true);
 var _doExit=doExit;
 doExit=function(){
@@ -1977,6 +1977,89 @@ setTimeout(function(){
 },2000);
 detectInsets();applyUi();buildChrome();$("botok").removeAttribute("style");syncTitle();syncTb();
 
+/* ===================== v5: separators, qty 0, backup info, free quota + subscriptions ===================== */
+APP_VERSION="1.5";
+document.addEventListener("focusin",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.k==="q"&&t.value==="0")setTimeout(function(){try{t.select()}catch(x){}},0)});
+
+/* ---------- backup: say clearly where data and backups live ---------- */
+function fmtDate(ts){try{return new Date(ts).toLocaleString("fa-IR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}catch(e){return ""}}
+function bkRender(){
+  var box=$("bkinfo");
+  if(!box){box=document.createElement("div");box.id="bkinfo";box.className="ac";document.querySelector("#ar .arh").after(box)}
+  var env=nat("saveText")?"native":((window.claude&&window.claude.use)?"claude":"web");
+  var lb=0;try{lb=Number(localStorage.getItem("pelleh-lastbk")||0)}catch(e){}
+  var done=A.filter(function(x){return x.done}).length,drafts=A.length-done;
+  var where=env==="native"?"پوشه‌ی <b>Download/Pelleh</b> در حافظه‌ی گوشی (برنامه‌ی «فایل‌ها» ← Download ← Pelleh)":env==="claude"?"حساب Claude شما (پشتیبان ابری خودکار) و فایل دانلودشده در پوشه‌ی Downloads":"پوشه‌ی دانلودهای مرورگر (Downloads)";
+  var p=function(t,c){return '<div class="arn" style="opacity:1'+(c?';color:'+c:'')+'">'+t+'</div>'};
+  box.innerHTML='<div style="font-weight:800;margin-bottom:6px">وضعیت پشتیبان‌گیری</div>'
+    +p('📍 اطلاعات شما همین الان روی <b>همین گوشی</b> و داخل حافظه‌ی خود برنامه ذخیره است.')
+    +p('🗂 فایل پشتیبان در '+where+' ساخته می‌شود.')
+    +p('🕒 آخرین پشتیبان: <b>'+(lb?fmtDate(lb):'هنوز پشتیبان نگرفته‌اید')+'</b>',lb?"":"#D64545")
+    +p('📊 در پشتیبان: '+fa(done)+' فاکتور تأییدشده، '+fa(drafts)+' پیش‌نویس، '+fa(C.length)+' طرف حساب، '+fa(T.length)+' دریافت و پرداخت، '+fa(OP.length)+' موجودی اولیه.')
+    +p('💡 فایل پشتیبان را برای خودتان در تلگرام (Saved Messages) یا Google Drive هم بفرستید. اگر برنامه پاک شود یا اطلاعات گوشی از بین برود، با «بازیابی» همه‌چیز برمی‌گردد.')
+    +'<button class="btn p" id="bknow" style="width:100%;margin-top:8px">پشتیبان‌گیری همین الان</button>';
+  $("bknow").addEventListener("click",function(){$("arbk").click()});
+}
+var _arRender=arRender;arRender=function(){_arRender();bkRender()};
+$("arbk").addEventListener("click",function(){setTimeout(bkRender,500)});
+
+/* ---------- free quota (200 invoices) + subscriptions (Cafe Bazaar build only) ---------- */
+var LIC_KEY="pelleh-lic-v1",FREE_LIMIT=200,PLANS=[["monthly","اشتراک ماهانه",31],["semi","اشتراک ۶ ماهه",186],["yearly","اشتراک سالانه",366]];
+function licGet(){try{return JSON.parse(localStorage.getItem(LIC_KEY)||"{}")}catch(e){return{}}}
+function licSet(o){try{localStorage.setItem(LIC_KEY,JSON.stringify(o))}catch(e){}}
+function licOn(){try{return nat("billingEnabled")&&!!PN.billingEnabled()}catch(e){return false}}
+function isPro(){var l=licGet();return !!(l.until&&l.until>Date.now())}
+function isPre(){return (S.inv.kind||"").indexOf("پیش")>-1}
+function licIssued(){
+  var l=licGet(),c=A.filter(function(x){return x.done&&(x.inv.kind||"").indexOf("پیش")<0}).length;
+  if(l.issued==null||c>l.issued){l.issued=c;licSet(l)}   /* the counter never goes down when invoices are deleted */
+  return l.issued;
+}
+function licBlocked(){return licOn()&&!isPro()&&!isPre()&&!S.inv.done&&!S.inv.licCounted&&licIssued()>=FREE_LIMIT}
+function licUiSync(){
+  var b=$("mLic");
+  if(!licOn()){if(b)b.hidden=true;return}
+  if(!b){b=document.createElement("button");b.id="mLic";b.className="btn cF mb";var mc=document.querySelector("#mmenu .mc");mc.insertBefore(b,mc.children[1]||null);b.addEventListener("click",function(){$("mmenu").hidden=true;showPaywall()})}
+  b.hidden=false;b.textContent=isPro()?("اشتراک فعال تا "+fmtDate(licGet().until)):("نسخه‌ی رایگان — "+fa(licIssued())+" از "+fa(FREE_LIMIT)+" فاکتور");
+}
+function buyPlan(id){toast("در حال اتصال به کافه‌بازار…",2500);try{PN.purchase(id)}catch(e){toast("خرید ممکن نشد")}}
+function showPaywall(){
+  var el=$("paywall");if(!el){el=document.createElement("div");el.id="paywall";document.body.appendChild(el)}
+  var pr={};try{pr=JSON.parse(PN.prices()||"{}")}catch(e){}
+  var n=licIssued(),pro=isPro();
+  el.innerHTML='<div class="mc"><div class="mt" style="font-size:22px">'+(pro?"اشتراک فعال است":"سهمیه‌ی رایگان تمام شد")+'</div><div class="ms" style="line-height:1.9;opacity:1">'
+    +(pro?("تا "+fmtDate(licGet().until)):("تا "+fa(FREE_LIMIT)+" فاکتور رایگان بود و شما "+fa(n)+" فاکتور صادر کرده‌اید. برای صدور فاکتور جدید یکی از اشتراک‌ها را بخرید. دیدن، چاپ، پشتیبان‌گیری، بایگانی، مخاطبین و انبار همچنان آزاد است."))
+    +'</div>'+PLANS.map(function(p){return '<button class="btn cF mb" data-plan="'+p[0]+'">'+p[1]+(pr[p[0]]?" — "+esc(String(pr[p[0]]).replace(/٬/g,",")):"")+'</button>'}).join("")
+    +'<button class="btn mlink" id="pwrs">بازیابی خرید قبلی</button><button class="btn mlink" id="pwx">فعلاً نه</button></div>';
+  el.hidden=false;
+  el.querySelectorAll("[data-plan]").forEach(function(b){b.addEventListener("click",function(){buyPlan(b.dataset.plan)})});
+  $("pwrs").addEventListener("click",function(){toast("در حال بررسی خریدها…",2500);try{PN.queryPurchases()}catch(e){}});
+  $("pwx").addEventListener("click",function(){el.hidden=true});
+}
+window.__billingResult=function(r){
+  if(typeof r==="string"){try{r=JSON.parse(r)}catch(e){r=null}}
+  if(r&&r.ok){var d=(PLANS.filter(function(p){return p[0]===r.plan})[0]||[0,0,31])[2],l=licGet();l.plan=r.plan;l.until=r.until||(Date.now()+d*864e5);l.lastCheck=Date.now();licSet(l);var el=$("paywall");if(el)el.hidden=true;licUiSync();toast("✓ اشتراک فعال شد",3000)}
+  else toast(r&&r.error==="cancel"?"خرید لغو شد":"خرید انجام نشد",3000);
+};
+window.__billingState=function(list){
+  if(typeof list==="string"){try{list=JSON.parse(list)}catch(e){list=[]}}
+  var best=0,plan="",l=licGet();
+  (list||[]).forEach(function(x){var u=x.until||(Date.now()+((PLANS.filter(function(p){return p[0]===x.plan})[0]||[0,0,31])[2])*864e5);if(u>best){best=u;plan=x.plan}});
+  if(best>Date.now()){l.plan=plan;l.until=best}else{delete l.plan;l.until=0}
+  l.lastCheck=Date.now();licSet(l);licUiSync();
+};
+["fbok","botok"].forEach(function(id){$(id).addEventListener("click",function(e){if(licBlocked()){e.stopImmediatePropagation();showPaywall()}},true)});
+var _openFin5=openFin;openFin=function(){if(licBlocked()){showPaywall();return}_openFin5()};
+var _showOutput5=showOutput;
+showOutput=function(){
+  if(licOn()&&!isPre()&&!S.inv.done&&!S.inv.licCounted){var l=licGet();l.issued=licIssued()+1;licSet(l);S.inv.licCounted=true}
+  _showOutput5();licUiSync();
+  if(licOn()&&!isPro()){var rem=FREE_LIMIT-licIssued();if(rem>=0&&rem<=20)setTimeout(function(){toast("سهمیه‌ی رایگان: "+fa(rem)+" فاکتور باقی مانده",4000)},1200)}
+};
+var _nb5=window.__nativeBack;window.__nativeBack=function(){var p=$("paywall");if(p&&!p.hidden){p.hidden=true;return}_nb5()};
+if(licOn()){try{PN.queryPurchases()}catch(e){}}
+licUiSync();
+
 bind();rows();layout();refresh();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refresh);
 })();
@@ -1993,4 +2076,5 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refresh);
 })();
 </script>
 </body>
+
 </html>

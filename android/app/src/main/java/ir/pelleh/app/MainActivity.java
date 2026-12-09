@@ -306,7 +306,28 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "1.4";
+            return "1.5";
+        }
+
+        /* ---- in-app purchases (Cafe Bazaar). OFF in the default build: see BAZAAR-FA.md ---- */
+        @JavascriptInterface
+        public boolean billingEnabled() {
+            return Billing.enabled();
+        }
+
+        @JavascriptInterface
+        public String prices() {
+            return Billing.prices();
+        }
+
+        @JavascriptInterface
+        public void purchase(final String plan) {
+            runOnUiThread(() -> Billing.purchase(MainActivity.this, web, plan));
+        }
+
+        @JavascriptInterface
+        public void queryPurchases() {
+            runOnUiThread(() -> Billing.query(MainActivity.this, web));
         }
     }
 }
