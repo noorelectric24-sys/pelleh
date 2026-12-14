@@ -782,7 +782,7 @@ $("ovshare").addEventListener("click",function(e){
   e.stopImmediatePropagation();
   if(!lastBlob){
     say("در حال ساخت تصویر…");toast("در حال ساخت تصویر…",1800);
-    ensureBlob().then(function(){say("تصویر آماده شد — دوباره «ارسال» را بزنید.");toast("✓ آماده — دوباره «ارسال» را بزنید",3500)}).catch(function(){say("ساخت تصویر ممکن نشد؛ از «چاپ / PDF» استفاده کنید.")});
+    ensureBlob().then(function(){shareNow()}).catch(function(){say("ساخت تصویر ممکن نشد؛ از «چاپ / PDF» استفاده کنید.")});
     return;
   }
   var f=null;try{f=new File([lastBlob],fname(),{type:"image/png"})}catch(x){}
@@ -1855,7 +1855,7 @@ buildBlob=function(){
   return new Promise(function(res,rej){
     var lib=window.htmlToImage;if(!lib){rej(new Error("nolib"));return}
     var o=makeClone();
-    lib.toBlob(o.cl,{pixelRatio:2,backgroundColor:"#ffffff",skipFonts:true,cacheBust:false}).then(function(b){o.host.remove();if(b)res(b);else rej(new Error("noblob"))}).catch(function(e){o.host.remove();rej(e)});
+    lib.toBlob(o.cl,{pixelRatio:1.6,backgroundColor:"#ffffff",skipFonts:true,cacheBust:false}).then(function(b){o.host.remove();if(b)res(b);else rej(new Error("noblob"))}).catch(function(e){o.host.remove();rej(e)});
   });
 };
 var blobP=null;
@@ -1869,7 +1869,7 @@ ensureBlob=function(silent){
   return blobP.then(function(b){if(s)s.hidden=true;return b},function(e){if(s)s.hidden=true;throw e});
 };
 var _showOutput=showOutput;
-showOutput=function(){_showOutput();setTimeout(function(){if(!lastBlob&&!blobP)ensureBlob(true).catch(function(){})},700)};
+showOutput=function(){_showOutput();setTimeout(function(){if(!lastBlob&&!blobP)ensureBlob(true).catch(function(){})},40)};
 var _doSave=doSave;
 doSave=function(){
   if(nat("saveImage")){
@@ -1978,7 +1978,18 @@ setTimeout(function(){
 detectInsets();applyUi();buildChrome();$("botok").removeAttribute("style");syncTitle();syncTb();
 
 /* ===================== v5: separators, qty 0, backup info, free quota + subscriptions ===================== */
-APP_VERSION="1.5";
+APP_VERSION="1.5.1";
+/* one-tap share: if the picture is still being built, share it the moment it is ready */
+function shareNow(){
+  say("در حال باز کردن منوی ارسال…");
+  var f=null;try{f=new File([lastBlob],fname(),{type:"image/png"})}catch(x){}
+  var viaFile=(f&&navigator.canShare&&navigator.canShare({files:[f]}))?navigator.share({files:[f],title:"فاکتور",text:invText()}):Promise.reject(new Error("nofile"));
+  viaFile.catch(function(err){if(err&&err.name==="AbortError")throw err;if(navigator.share)return navigator.share({title:"فاکتور",text:invText()});throw err}).catch(function(err){
+    if(err&&err.name==="AbortError")return;
+    if(err&&err.name==="NotAllowedError"){say("تصویر آماده است؛ یک بار دیگر «ارسال» را بزنید.");return}
+    shareFallback();
+  });
+}
 document.addEventListener("focusin",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.k==="q"&&t.value==="0")setTimeout(function(){try{t.select()}catch(x){}},0)});
 
 /* ---------- backup: say clearly where data and backups live ---------- */
@@ -2076,5 +2087,4 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refresh);
 })();
 </script>
 </body>
-
 </html>

@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "1.5";
+            return "1.5.1";
         }
 
         /* ---- in-app purchases (Cafe Bazaar). OFF in the default build: see BAZAAR-FA.md ---- */
